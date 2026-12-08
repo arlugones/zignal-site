@@ -37,7 +37,7 @@
     });
   }
   const savedLang = localStorage.getItem('zn-lang');
-  if (savedLang === 'en' || savedLang === 'es') applyLanguage(savedLang);
+  if (!root.hasAttribute('data-lang-fixed') && (savedLang === 'en' || savedLang === 'es')) applyLanguage(savedLang);
 
   ['lang-toggle', 'lang-toggle-footer'].forEach((id) => {
     const btn = document.getElementById(id);
@@ -75,7 +75,7 @@
   }
 
   const sectionNames = {
-    top: 'SIGNAL CINEMA',
+    top: 'ZIGNAL NEXORA',
     enfoque: 'NARRATIVA · FLUJO',
     productos: 'SERVICIOS · 05',
     proceso: 'PROCESO · 03',
