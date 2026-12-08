@@ -1,86 +1,286 @@
 /* ==========================================================================
-   ZIGNAL NEXORA — Restrained Spatial Motion & Interactive Controller
-   Skill: /antigravity-design-expert
-   Principles: Purposeful GSAP reveals · Hero 3D Card Stack Scroll Cycling
+   ZIGNAL NEXORA — THEME 1: SIGNAL CINEMA CONTROLLER
+   WebGL Shader · Condensing Nav · Pinned Scroll Narrative · Form & i18n
    ========================================================================== */
-
 (function () {
   'use strict';
 
   const root = document.documentElement;
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ------------------------------------------------------------------------
-     1. THEME & LANGUAGE CONTROLLER
-     ------------------------------------------------------------------------ */
+  /* 1. THEME & LANGUAGE */
   const savedTheme = localStorage.getItem('zn-theme');
-  if (savedTheme === 'dark' || savedTheme === 'light') {
-    root.setAttribute('data-theme', savedTheme);
-  } else {
-    root.setAttribute('data-theme', 'dark');
-  }
+  root.setAttribute('data-theme', savedTheme === 'light' ? 'light' : 'dark');
 
   function toggleTheme() {
-    const current = root.getAttribute('data-theme') || 'dark';
-    const next = current === 'dark' ? 'light' : 'dark';
+    const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
     root.setAttribute('data-theme', next);
     localStorage.setItem('zn-theme', next);
   }
-
   ['theme-toggle', 'theme-toggle-footer'].forEach((id) => {
-    const btn = document.getElementById(id);
-    if (btn) btn.addEventListener('click', toggleTheme);
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', toggleTheme);
   });
 
   function applyLanguage(lang) {
     root.setAttribute('data-lang', lang);
     root.setAttribute('lang', lang);
     localStorage.setItem('zn-lang', lang);
-
     const label = lang === 'es' ? 'EN' : 'ES';
     ['lang-toggle', 'lang-toggle-footer'].forEach((id) => {
       const btn = document.getElementById(id);
       if (btn) btn.textContent = label;
     });
-
     document.querySelectorAll('[data-es-ph]').forEach((el) => {
       const ph = lang === 'en' ? el.getAttribute('data-en-ph') : el.getAttribute('data-es-ph');
       if (ph) el.setAttribute('placeholder', ph);
     });
   }
-
   const savedLang = localStorage.getItem('zn-lang');
-  if (!root.hasAttribute('data-lang-fixed') && (savedLang === 'en' || savedLang === 'es')) {
-    applyLanguage(savedLang);
-  }
+  if (savedLang === 'en' || savedLang === 'es') applyLanguage(savedLang);
 
   ['lang-toggle', 'lang-toggle-footer'].forEach((id) => {
     const btn = document.getElementById(id);
-    if (btn) {
-      btn.addEventListener('click', () => {
-        const next = root.getAttribute('data-lang') === 'en' ? 'es' : 'en';
-        applyLanguage(next);
-      });
-    }
+    if (btn) btn.addEventListener('click', () => applyLanguage(root.getAttribute('data-lang') === 'en' ? 'es' : 'en'));
   });
 
-  /* ------------------------------------------------------------------------
-     2. MOBILE MENU & SERVICE PRE-SELECTION
-     ------------------------------------------------------------------------ */
+  /* 2. CONDENSING NAVBAR & MOBILE DRAWER */
+  const navWrap = document.getElementById('navbar');
+  const activeLabel = document.getElementById('nav-active-label');
   const menuBtn = document.getElementById('menu-toggle');
   const mobileNav = document.getElementById('mobile-nav');
+
+  document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+    anchor.addEventListener('click', (e) => {
+      const href = anchor.getAttribute('href');
+      const target = href === '#top' ? document.body : document.querySelector(href);
+      if (!target) return;
+      e.preventDefault();
+      if (href === '#top') { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      const top = target.getBoundingClientRect().top + window.pageYOffset - 76;
+      window.scrollTo({ top, behavior: 'smooth' });
+    });
+  });
   if (menuBtn && mobileNav) {
     menuBtn.addEventListener('click', () => {
       const open = mobileNav.classList.toggle('is-open');
       menuBtn.setAttribute('aria-expanded', String(open));
     });
-    mobileNav.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', () => {
+    mobileNav.querySelectorAll('a').forEach((a) =>
+      a.addEventListener('click', () => {
         mobileNav.classList.remove('is-open');
         menuBtn.setAttribute('aria-expanded', 'false');
-      });
-    });
+      })
+    );
   }
+
+  const sectionNames = {
+    top: 'SIGNAL CINEMA',
+    enfoque: 'NARRATIVA · FLUJO',
+    productos: 'SERVICIOS · 05',
+    proceso: 'PROCESO · 03',
+    contacto: 'DIAGNÓSTICO',
+  };
+  const trackedSections = ['top', 'enfoque', 'productos', 'proceso', 'contacto']
+    .map((id) => document.getElementById(id))
+    .filter(Boolean);
+
+  function updateNavOnScroll() {
+    if (!navWrap) return;
+    navWrap.classList.toggle('is-scrolled', window.scrollY > 80);
+    let currentId = 'top';
+    for (const sec of trackedSections) {
+      if (sec.getBoundingClientRect().top <= window.innerHeight * 0.42) currentId = sec.id;
+    }
+    if (activeLabel) activeLabel.textContent = sectionNames[currentId] || 'ZIGNAL NEXORA';
+  }
+  window.addEventListener('scroll', updateNavOnScroll, { passive: true });
+  updateNavOnScroll();
+
+  /* 3. NATIVE WEBGL FRAGMENT SHADER (AUTO-PAUSED OFF-SCREEN) */
+  const canvas = document.getElementById('signal-shader');
+  if (canvas && !prefersReducedMotion) {
+    try {
+      const gl = canvas.getContext('webgl', { alpha: false, antialias: false });
+      if (gl) {
+        const vsSrc = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+        const fsSrc = `
+          precision mediump float;
+          uniform vec2 u_res;
+          uniform float u_time;
+          uniform vec2 u_mouse;
+          float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
+          float noise(vec2 p){
+            vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+            return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+          }
+          void main(){
+            vec2 uv=gl_FragCoord.xy/u_res.xy;
+            vec2 m=(u_mouse-.5)*.18;
+            float t=u_time*.18;
+            float w1=noise(uv*2.6+vec2(t,-t*.5)+m);
+            float w2=noise(uv*4.2-vec2(t*.7,t*.4)-m);
+            float ribbon=smoothstep(.25,.75,sin(uv.x*4.5+w1*3.1+t)*.5+.5);
+            vec3 obs=vec3(0.027,0.031,0.047);
+            vec3 amber=vec3(0.96,0.62,0.04);
+            vec3 cyan=vec3(0.22,0.74,0.97);
+            vec3 col=obs;
+            col+=amber*smoothstep(.7,.0,length(uv-vec2(.16,.55)+m*.5))*.32*(.5+.5*w2);
+            col+=cyan*smoothstep(.8,.0,length(uv-vec2(.82,.48)-m*.6))*.36*ribbon;
+            col+=cyan*pow(ribbon,4.)*.14;
+            col+=(hash(gl_FragCoord.xy+fract(u_time))-.5)*.032;
+            gl_FragColor=vec4(col,1.);
+          }`;
+        const compile = (type, src) => {
+          const s = gl.createShader(type);
+          gl.shaderSource(s, src);
+          gl.compileShader(s);
+          return s;
+        };
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'p');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+        const uRes = gl.getUniformLocation(prog, 'u_res');
+        const uTime = gl.getUniformLocation(prog, 'u_time');
+        const uMouse = gl.getUniformLocation(prog, 'u_mouse');
+        let mx = 0.5, my = 0.5, visible = true, raf = 0;
+        const resize = () => {
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          canvas.width = Math.floor(canvas.clientWidth * dpr);
+          canvas.height = Math.floor(canvas.clientHeight * dpr);
+          gl.viewport(0, 0, canvas.width, canvas.height);
+        };
+        resize();
+        window.addEventListener('resize', resize);
+        window.addEventListener('pointermove', (e) => {
+          mx = e.clientX / window.innerWidth;
+          my = 1 - e.clientY / window.innerHeight;
+        }, { passive: true });
+
+        const io = new IntersectionObserver((entries) => {
+          visible = entries[0].isIntersecting;
+          if (visible && !raf) loop(performance.now());
+        }, { threshold: 0.01 });
+        io.observe(canvas);
+
+        function loop(now) {
+          if (!visible) { raf = 0; return; }
+          gl.uniform2f(uRes, canvas.width, canvas.height);
+          gl.uniform1f(uTime, now * 0.001);
+          gl.uniform2f(uMouse, mx, my);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          raf = requestAnimationFrame(loop);
+        }
+        raf = requestAnimationFrame(loop);
+      }
+    } catch (_) { /* CSS fallback stays active */ }
+  }
+
+  /* 4. PINNED SCROLL NARRATIVE CHAPTERS */
+  const narrativeWrap = document.getElementById('enfoque');
+  const narrativeStage = document.getElementById('narrative-stage');
+  const chapterBtns = Array.from(document.querySelectorAll('.chapter-btn'));
+  const stageLabel = document.getElementById('stage-state-label');
+  const stagePct = document.getElementById('stage-progress-pct');
+  const stageFill = document.getElementById('stage-progress-fill');
+  const kpiResp = document.getElementById('kpi-response');
+  const kpiMan = document.getElementById('kpi-manual');
+  const kpiPriv = document.getElementById('kpi-privacy');
+  const nodeWa = document.getElementById('node-wa-stat');
+  const nodeCore = document.getElementById('node-core-stat');
+  const nodeErp = document.getElementById('node-erp-stat');
+
+  const STATES = [
+    {
+      label: 'ESTADO 01 · FRICCIÓN MANUAL',
+      pct: 18,
+      resp: '~3h 40m',
+      manual: '18 h/sem',
+      priv: 'Disperso',
+      wa: ['Espera manual', 'Manual wait'],
+      core: ['Sin conexión', 'Disconnected'],
+      erp: ['CSV manual', 'Manual CSV'],
+    },
+    {
+      label: 'ESTADO 02 · ORQUESTACIÓN ACTIVA',
+      pct: 62,
+      resp: '< 12 seg',
+      manual: '2 h/sem',
+      priv: 'En tránsito',
+      wa: ['Bot 24/7', '24/7 Bot'],
+      core: ['Flujos n8n', 'n8n Flows'],
+      erp: ['API Directa', 'Direct API'],
+    },
+    {
+      label: 'ESTADO 03 · CONTROL SOBERANO',
+      pct: 100,
+      resp: '< 5 seg',
+      manual: '0 h/sem',
+      priv: '100% Red Local',
+      wa: ['Cierre ágil', 'Fast close'],
+      core: ['Sync 24/7', '24/7 Sync'],
+      erp: ['BI Tiempo Real', 'Live BI'],
+    },
+  ];
+
+  let activeChapter = 0;
+  function setNarrativeState(idx) {
+    const s = STATES[idx] || STATES[0];
+    activeChapter = idx;
+    if (narrativeStage) narrativeStage.setAttribute('data-state', String(idx));
+    chapterBtns.forEach((b, i) => b.classList.toggle('is-active', i === idx));
+    if (stageLabel) stageLabel.textContent = s.label;
+    if (stagePct) stagePct.textContent = `${s.pct}%`;
+    if (stageFill) stageFill.style.width = `${s.pct}%`;
+    if (kpiResp) kpiResp.textContent = s.resp;
+    if (kpiMan) kpiMan.textContent = s.manual;
+    if (kpiPriv) kpiPriv.textContent = s.priv;
+    const isEn = root.getAttribute('data-lang') === 'en';
+    if (nodeWa) nodeWa.textContent = s.wa[isEn ? 1 : 0];
+    if (nodeCore) nodeCore.textContent = s.core[isEn ? 1 : 0];
+    if (nodeErp) nodeErp.textContent = s.erp[isEn ? 1 : 0];
+  }
+
+  chapterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.getAttribute('data-chapter'), 10);
+      if (!Number.isNaN(idx)) setNarrativeState(idx);
+    });
+  });
+
+  if (narrativeWrap) {
+    let ticking = false;
+    window.addEventListener('scroll', () => {
+      if (ticking || window.innerWidth <= 960) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const rect = narrativeWrap.getBoundingClientRect();
+        const total = Math.max(1, narrativeWrap.offsetHeight - window.innerHeight);
+        const progress = Math.min(1, Math.max(0, -rect.top / total));
+        const nextIdx = progress < 0.34 ? 0 : progress < 0.72 ? 1 : 2;
+        if (nextIdx !== activeChapter) setNarrativeState(nextIdx);
+        ticking = false;
+      });
+    }, { passive: true });
+  }
+
+  /* 5. SPOTLIGHT POINTER CARDS & SERVICE PRE-SELECT */
+  document.querySelectorAll('[data-spotlight]').forEach((card) => {
+    card.addEventListener('pointermove', (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      card.style.setProperty('--my', `${e.clientY - r.top}px`);
+    });
+  });
 
   const productSelect = document.getElementById('product-select');
   document.querySelectorAll('[data-product-select]').forEach((link) => {
@@ -92,560 +292,42 @@
     });
   });
 
-  /* ------------------------------------------------------------------------
-     3. HERO 3D CARD STACK — SCROLL CYCLING (Top Card -> Bottom -> Next Section)
-     ------------------------------------------------------------------------ */
-  const heroSpatial = document.querySelector('.hero-spatial');
-  const spatialScene = document.getElementById('spatial-scene');
-  const isoStack = document.getElementById('iso-stack');
-  const stackCounter = document.getElementById('stack-counter');
-  const stackDots = Array.from(document.querySelectorAll('.stack-dot'));
-  const nextSection = document.getElementById('enfoque');
-
-  const SLOTS = [
-    { x: 0, y: -36, z: 92, scale: 1, opacity: 1, zIndex: 3 },    // Slot 0: Top (Front)
-    { x: 0, y: 0, z: 46, scale: 0.97, opacity: 0.92, zIndex: 2 }, // Slot 1: Middle
-    { x: 0, y: 36, z: 0, scale: 0.94, opacity: 0.82, zIndex: 1 }, // Slot 2: Bottom (Base)
-  ];
-
-  // Collect cards ordered by their logical index: 0 (01), 1 (02), 2 (03)
-  const cardsByIndex = [0, 1, 2].map((idx) =>
-    isoStack ? isoStack.querySelector(`.iso-layer[data-card-index="${idx}"]`) : null
-  );
-
-  // deckOrder holds the card indices currently occupying [Slot 0 (Top), Slot 1 (Mid), Slot 2 (Bottom)]
-  let deckOrder = [0, 1, 2];
-  let cycleSteps = 0; // 0 -> 1 (Card 02 top) -> 2 (Card 03 top) -> 3 (Card 01 top again -> scroll to #enfoque)
-  let isAnimatingCard = false;
-  let wheelAccum = 0;
-  let lastStepTimestamp = 0;
-
-  function applySlotImmediate(cardEl, slotIdx) {
-    if (!cardEl) return;
-    const s = SLOTS[slotIdx];
-    cardEl.setAttribute('data-slot', String(slotIdx));
-    cardEl.style.zIndex = String(s.zIndex);
-    if (window.gsap) {
-      window.gsap.set(cardEl, {
-        x: s.x,
-        y: s.y,
-        z: s.z,
-        scale: s.scale,
-        rotationZ: 0,
-        opacity: s.opacity,
-      });
-    } else {
-      cardEl.style.opacity = String(s.opacity);
-      cardEl.style.transform = `translate3d(${s.x}px, ${s.y}px, ${s.z}px) scale(${s.scale})`;
-    }
-  }
-
-  function updateStackUI() {
-    const activeCardIdx = deckOrder[0];
-    if (stackCounter) {
-      stackCounter.textContent = `0${activeCardIdx + 1} / 03`;
-    }
-    stackDots.forEach((dot, idx) => {
-      dot.classList.toggle('is-active', idx === activeCardIdx);
-    });
-  }
-
-  function scrollToNextSection() {
-    if (!nextSection) return;
-    nextSection.scrollIntoView({
-      behavior: prefersReducedMotion ? 'auto' : 'smooth',
-      block: 'start',
-    });
-  }
-
-  /**
-   * Moves the current Top card (Slot 0) to the Bottom of the stack (Slot 2),
-   * while promoting Slot 1 -> Slot 0 and Slot 2 -> Slot 1.
-   * When the first card (index 0) is reached again on top, scrolls to #enfoque.
-   */
-  function cycleTopCardToBottom(triggerScrollOnComplete) {
-    if (isAnimatingCard || cardsByIndex.some((c) => !c)) return;
-    isAnimatingCard = true;
-
-    const outgoingTopIdx = deckOrder[0];
-    const risingToTopIdx = deckOrder[1];
-    const risingToMidIdx = deckOrder[2];
-
-    const outgoingCard = cardsByIndex[outgoingTopIdx];
-    const newTopCard = cardsByIndex[risingToTopIdx];
-    const newMidCard = cardsByIndex[risingToMidIdx];
-
-    // Rotate deck order: [0, 1, 2] -> [1, 2, 0]
-    deckOrder = [risingToTopIdx, risingToMidIdx, outgoingTopIdx];
-    updateStackUI();
-
-    const reachedFirstCardAgain = triggerScrollOnComplete && deckOrder[0] === 0;
-
-    if (prefersReducedMotion || !window.gsap) {
-      deckOrder.forEach((cardIdx, slotIdx) => {
-        applySlotImmediate(cardsByIndex[cardIdx], slotIdx);
-      });
-      setTimeout(() => {
-        isAnimatingCard = false;
-        if (reachedFirstCardAgain) {
-          cycleSteps = 0;
-          scrollToNextSection();
-        }
-      }, 180);
-      return;
-    }
-
-    const gsap = window.gsap;
-    [outgoingCard, newTopCard, newMidCard].forEach((el) => {
-      el.style.willChange = 'transform, opacity';
-    });
-
-    const tl = gsap.timeline({
-      onComplete: () => {
-        deckOrder.forEach((cardIdx, slotIdx) => {
-          const el = cardsByIndex[cardIdx];
-          el.style.willChange = 'auto';
-          applySlotImmediate(el, slotIdx);
-        });
-
-        if (reachedFirstCardAgain) {
-          cycleSteps = 0;
-          scrollToNextSection();
-          // Brief cooldown while smooth page scroll begins
-          setTimeout(() => {
-            isAnimatingCard = false;
-          }, 550);
-        } else {
-          setTimeout(() => {
-            isAnimatingCard = false;
-          }, 120);
-        }
-      },
-    });
-
-    // Phase 1: Outgoing top card arcs forward & down to clear the stack
-    tl.to(
-      outgoingCard,
-      {
-        x: 54,
-        y: 62,
-        z: 62,
-        rotationZ: 4,
-        scale: 0.96,
-        opacity: 0.88,
-        duration: 0.25,
-        ease: 'power2.out',
-      },
-      0
-    );
-
-    // Rising cards float upward along Z and Y into Slot 0 and Slot 1
-    tl.to(
-      newTopCard,
-      {
-        x: SLOTS[0].x,
-        y: SLOTS[0].y,
-        z: SLOTS[0].z,
-        rotationZ: 0,
-        scale: SLOTS[0].scale,
-        opacity: SLOTS[0].opacity,
-        duration: 0.5,
-        ease: 'power3.out',
-      },
-      0.04
-    );
-
-    tl.to(
-      newMidCard,
-      {
-        x: SLOTS[1].x,
-        y: SLOTS[1].y,
-        z: SLOTS[1].z,
-        rotationZ: 0,
-        scale: SLOTS[1].scale,
-        opacity: SLOTS[1].opacity,
-        duration: 0.5,
-        ease: 'power3.out',
-      },
-      0.04
-    );
-
-    // Swap z-index and data-slot at the apex of the arc
-    tl.add(() => {
-      newTopCard.setAttribute('data-slot', '0');
-      newMidCard.setAttribute('data-slot', '1');
-      outgoingCard.setAttribute('data-slot', '2');
-      newTopCard.style.zIndex = String(SLOTS[0].zIndex);
-      newMidCard.style.zIndex = String(SLOTS[1].zIndex);
-      outgoingCard.style.zIndex = String(SLOTS[2].zIndex);
-    }, 0.23);
-
-    // Phase 2: Outgoing card tucks cleanly underneath into Slot 2 (Bottom)
-    tl.to(
-      outgoingCard,
-      {
-        x: SLOTS[2].x,
-        y: SLOTS[2].y,
-        z: SLOTS[2].z,
-        rotationZ: 0,
-        scale: SLOTS[2].scale,
-        opacity: SLOTS[2].opacity,
-        duration: 0.29,
-        ease: 'power3.out',
-      },
-      0.25
-    );
-  }
-
-  /**
-   * Moves the Bottom card (Slot 2) back to the Top (Slot 0) when scrolling up
-   */
-  function cycleBottomCardToTop() {
-    if (isAnimatingCard || cardsByIndex.some((c) => !c)) return;
-    isAnimatingCard = true;
-
-    const currentTopIdx = deckOrder[0];
-    const currentMidIdx = deckOrder[1];
-    const incomingBottomIdx = deckOrder[2];
-
-    const currentTopCard = cardsByIndex[currentTopIdx];
-    const currentMidCard = cardsByIndex[currentMidIdx];
-    const incomingCard = cardsByIndex[incomingBottomIdx];
-
-    deckOrder = [incomingBottomIdx, currentTopIdx, currentMidIdx];
-    updateStackUI();
-
-    if (prefersReducedMotion || !window.gsap) {
-      deckOrder.forEach((cardIdx, slotIdx) => {
-        applySlotImmediate(cardsByIndex[cardIdx], slotIdx);
-      });
-      setTimeout(() => {
-        isAnimatingCard = false;
-      }, 180);
-      return;
-    }
-
-    const gsap = window.gsap;
-    [currentTopCard, currentMidCard, incomingCard].forEach((el) => {
-      el.style.willChange = 'transform, opacity';
-    });
-
-    const tl = gsap.timeline({
-      onComplete: () => {
-        deckOrder.forEach((cardIdx, slotIdx) => {
-          const el = cardsByIndex[cardIdx];
-          el.style.willChange = 'auto';
-          applySlotImmediate(el, slotIdx);
-        });
-        setTimeout(() => {
-          isAnimatingCard = false;
-        }, 120);
-      },
-    });
-
-    tl.to(
-      incomingCard,
-      {
-        x: 54,
-        y: 62,
-        z: 62,
-        rotationZ: 4,
-        scale: 0.97,
-        opacity: 0.95,
-        duration: 0.23,
-        ease: 'power2.out',
-      },
-      0
-    );
-
-    tl.to(
-      currentTopCard,
-      {
-        x: SLOTS[1].x,
-        y: SLOTS[1].y,
-        z: SLOTS[1].z,
-        rotationZ: 0,
-        scale: SLOTS[1].scale,
-        opacity: SLOTS[1].opacity,
-        duration: 0.48,
-        ease: 'power3.out',
-      },
-      0.04
-    );
-
-    tl.to(
-      currentMidCard,
-      {
-        x: SLOTS[2].x,
-        y: SLOTS[2].y,
-        z: SLOTS[2].z,
-        rotationZ: 0,
-        scale: SLOTS[2].scale,
-        opacity: SLOTS[2].opacity,
-        duration: 0.48,
-        ease: 'power3.out',
-      },
-      0.04
-    );
-
-    tl.add(() => {
-      incomingCard.setAttribute('data-slot', '0');
-      currentTopCard.setAttribute('data-slot', '1');
-      currentMidCard.setAttribute('data-slot', '2');
-      incomingCard.style.zIndex = String(SLOTS[0].zIndex);
-      currentTopCard.style.zIndex = String(SLOTS[1].zIndex);
-      currentMidCard.style.zIndex = String(SLOTS[2].zIndex);
-    }, 0.22);
-
-    tl.to(
-      incomingCard,
-      {
-        x: SLOTS[0].x,
-        y: SLOTS[0].y,
-        z: SLOTS[0].z,
-        rotationZ: 0,
-        scale: SLOTS[0].scale,
-        opacity: SLOTS[0].opacity,
-        duration: 0.28,
-        ease: 'power3.out',
-      },
-      0.23
-    );
-  }
-
-  if (heroSpatial && isoStack) {
-    // Initialize exact 3D slot transforms
-    deckOrder.forEach((cardIdx, slotIdx) => {
-      applySlotImmediate(cardsByIndex[cardIdx], slotIdx);
-    });
-    updateStackUI();
-
-    // Wheel scroll over the hero cards
-    heroSpatial.addEventListener(
-      'wheel',
-      (e) => {
-        const now = performance.now();
-
-        // Scrolling down over the cards: move top card to bottom
-        if (e.deltaY > 0) {
-          e.preventDefault();
-          if (isAnimatingCard || now - lastStepTimestamp < 420) return;
-
-          wheelAccum += e.deltaY;
-          if (wheelAccum < 24) return;
-          wheelAccum = 0;
-          lastStepTimestamp = now;
-
-          cycleSteps += 1;
-          cycleTopCardToBottom(true);
-        } else if (e.deltaY < 0) {
-          // Scrolling up over the cards: if mid-cycle, reverse one card; otherwise allow page scroll up
-          if (cycleSteps > 0) {
-            e.preventDefault();
-            if (isAnimatingCard || now - lastStepTimestamp < 420) return;
-
-            wheelAccum += Math.abs(e.deltaY);
-            if (wheelAccum < 24) return;
-            wheelAccum = 0;
-            lastStepTimestamp = now;
-
-            cycleSteps -= 1;
-            cycleBottomCardToTop();
-          }
-        }
-      },
-      { passive: false }
-    );
-
-    // Touch swipe support on mobile/tablet over the card stack
-    let touchStartY = null;
-    heroSpatial.addEventListener(
-      'touchstart',
-      (e) => {
-        if (e.touches.length === 1) {
-          touchStartY = e.touches[0].clientY;
-        }
-      },
-      { passive: true }
-    );
-
-    heroSpatial.addEventListener(
-      'touchmove',
-      (e) => {
-        if (touchStartY === null || e.touches.length !== 1) return;
-        const deltaY = touchStartY - e.touches[0].clientY;
-        if (Math.abs(deltaY) > 12 && (deltaY > 0 || cycleSteps > 0)) {
-          e.preventDefault();
-        }
-      },
-      { passive: false }
-    );
-
-    heroSpatial.addEventListener(
-      'touchend',
-      (e) => {
-        if (touchStartY === null || !e.changedTouches.length) return;
-        const deltaY = touchStartY - e.changedTouches[0].clientY;
-        touchStartY = null;
-        if (isAnimatingCard) return;
-
-        if (deltaY > 30) {
-          cycleSteps += 1;
-          cycleTopCardToBottom(true);
-        } else if (deltaY < -30 && cycleSteps > 0) {
-          cycleSteps -= 1;
-          cycleBottomCardToTop();
-        }
-      },
-      { passive: true }
-    );
-
-    // Dot click navigation
-    stackDots.forEach((dot) => {
-      dot.addEventListener('click', () => {
-        if (isAnimatingCard) return;
-        const targetIdx = parseInt(dot.getAttribute('data-goto-card'), 10);
-        if (Number.isNaN(targetIdx) || deckOrder[0] === targetIdx) return;
-        cycleSteps = targetIdx;
-        cycleTopCardToBottom(false);
-      });
-    });
-
-    // Subtle pointer tilt on desktop
-    if (spatialScene && !prefersReducedMotion) {
-      spatialScene.addEventListener('pointermove', (e) => {
-        if (window.innerWidth <= 980) return;
-        const rect = spatialScene.getBoundingClientRect();
-        const nx = (e.clientX - rect.left) / rect.width - 0.5;
-        const ny = (e.clientY - rect.top) / rect.height - 0.5;
-
-        const rotX = 48 - ny * 6;
-        const rotZ = -28 + nx * 6;
-        isoStack.style.transform = `rotateX(${rotX.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg)`;
-      });
-
-      spatialScene.addEventListener('pointerleave', () => {
-        if (window.innerWidth <= 980) return;
-        isoStack.style.transform = 'rotateX(48deg) rotateZ(-28deg)';
-      });
-    }
-  }
-
-  /* ------------------------------------------------------------------------
-     4. RESTRAINED GSAP + SCROLLTRIGGER REVEALS
-     ------------------------------------------------------------------------ */
-  function loadScript(src) {
-    return new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = src;
-      s.async = true;
-      s.onload = resolve;
-      s.onerror = reject;
-      document.head.appendChild(s);
-    });
-  }
-
-  async function initRestrainedMotion() {
-    if (prefersReducedMotion) return;
-
-    try {
-      await loadScript('https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js');
-      await loadScript('https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js');
-    } catch (_) {
-      return;
-    }
-
-    if (!window.gsap || !window.ScrollTrigger) return;
-    const { gsap, ScrollTrigger } = window;
-    gsap.registerPlugin(ScrollTrigger);
-
-    // Sync initial GSAP transform values on the 3 isometric cards so GSAP knows their exact x/y/z
-    deckOrder.forEach((cardIdx, slotIdx) => {
-      const el = cardsByIndex[cardIdx];
-      const s = SLOTS[slotIdx];
-      if (el) {
-        gsap.set(el, {
-          x: s.x,
-          y: s.y,
-          z: s.z,
-          scale: s.scale,
-          rotationZ: 0,
-          opacity: s.opacity,
-        });
-      }
-    });
-
-    const revealElements = gsap.utils.toArray('[data-reveal]');
-    revealElements.forEach((el, index) => {
-      gsap.fromTo(
-        el,
-        { opacity: 0, y: 20 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.65,
-          delay: (index % 3) * 0.06,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: el,
-            start: 'top 88%',
-            once: true,
-          },
-          onComplete: () => {
-            el.style.willChange = 'auto';
-          },
-        }
-      );
-    });
-  }
-
-  initRestrainedMotion();
-
-  /* ------------------------------------------------------------------------
-     5. PHONE COUNTRY PICKER & FORMSPREE LEAD FORM
-     ------------------------------------------------------------------------ */
+  /* 6. COUNTRY CODE PICKER & FORMSPREE FORM */
   const COUNTRIES = [
-    { flag: '🇪🇨', code: '+593', name: 'Ecuador' },
-    { flag: '🇨🇴', code: '+57', name: 'Colombia' },
-    { flag: '🇵🇪', code: '+51', name: 'Perú' },
-    { flag: '🇲🇽', code: '+52', name: 'México' },
-    { flag: '🇨🇱', code: '+56', name: 'Chile' },
-    { flag: '🇦🇷', code: '+54', name: 'Argentina' },
-    { flag: '🇵🇦', code: '+507', name: 'Panamá' },
-    { flag: '🇨🇷', code: '+506', name: 'Costa Rica' },
-    { flag: '🇪🇸', code: '+34', name: 'España' },
-    { flag: '🇺🇸', code: '+1', name: 'USA / Canadá' },
+    { iso: 'EC', code: '+593', name: 'Ecuador' },
+    { iso: 'CO', code: '+57', name: 'Colombia' },
+    { iso: 'PE', code: '+51', name: 'Perú' },
+    { iso: 'MX', code: '+52', name: 'México' },
+    { iso: 'CL', code: '+56', name: 'Chile' },
+    { iso: 'AR', code: '+54', name: 'Argentina' },
+    { iso: 'PA', code: '+507', name: 'Panamá' },
+    { iso: 'CR', code: '+506', name: 'Costa Rica' },
+    { iso: 'ES', code: '+34', name: 'España' },
+    { iso: 'US', code: '+1', name: 'USA / Canadá' },
   ];
-
   const countryBtn = document.getElementById('phone-country-btn');
   const countryList = document.getElementById('phone-country-list');
   const countryVal = document.getElementById('phone-country-value');
   const countryCur = document.getElementById('phone-country-current');
-
   if (countryBtn && countryList && countryVal && countryCur) {
     COUNTRIES.forEach((c) => {
       const li = document.createElement('li');
       li.setAttribute('role', 'option');
-      li.setAttribute('aria-selected', c.code === '+593' ? 'true' : 'false');
-      li.innerHTML = `<span>${c.flag} ${c.name}</span><span class="mono">${c.code}</span>`;
+      li.innerHTML = `<span><span class="iso-pill">${c.iso}</span> ${c.name}</span><span class="mono">${c.code}</span>`;
       li.addEventListener('click', () => {
         countryVal.value = c.code;
-        countryCur.textContent = `${c.flag} ${c.code}`;
-        countryList.querySelectorAll('li').forEach((item) => item.setAttribute('aria-selected', 'false'));
-        li.setAttribute('aria-selected', 'true');
+        countryCur.innerHTML = `<span class="iso-pill">${c.iso}</span> ${c.code}`;
         countryList.hidden = true;
         countryBtn.setAttribute('aria-expanded', 'false');
       });
       countryList.appendChild(li);
     });
-
     countryBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       const willOpen = countryList.hidden;
       countryList.hidden = !willOpen;
       countryBtn.setAttribute('aria-expanded', String(willOpen));
     });
-
     document.addEventListener('click', () => {
       if (!countryList.hidden) {
         countryList.hidden = true;
@@ -654,7 +336,6 @@
     });
   }
 
-  /* Math Captcha & Form Submission */
   const form = document.getElementById('lead-form');
   const captchaQ = document.getElementById('captcha-question');
   const captchaIn = document.getElementById('captcha-input');
@@ -680,10 +361,7 @@
       const isEn = root.getAttribute('data-lang') === 'en';
       if (emailErr) emailErr.textContent = '';
       if (captchaErr) captchaErr.textContent = '';
-      if (statusEl) {
-        statusEl.textContent = '';
-        statusEl.className = 'form-status';
-      }
+      if (statusEl) { statusEl.textContent = ''; statusEl.className = 'form-status'; }
 
       const emailVal = emailIn ? emailIn.value.trim() : '';
       if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
@@ -691,7 +369,6 @@
         if (emailIn) emailIn.focus();
         return;
       }
-
       const userAns = captchaIn ? parseInt(captchaIn.value, 10) : NaN;
       if (userAns !== captchaAnswer) {
         if (captchaErr) captchaErr.textContent = isEn ? 'Incorrect result' : 'Resultado incorrecto';
@@ -701,31 +378,18 @@
 
       if (submitBtn) submitBtn.disabled = true;
       if (statusEl) statusEl.textContent = isEn ? 'Sending…' : 'Enviando…';
-
       try {
-        const res = await fetch(form.action, {
-          method: 'POST',
-          body: new FormData(form),
-          headers: { Accept: 'application/json' },
-        });
-
-        if (res.ok) {
-          form.reset();
-          generateCaptcha();
-          if (statusEl) {
-            statusEl.textContent = isEn
-              ? 'Thank you. An advisor will contact you shortly.'
-              : 'Gracias. Un asesor te contactará muy pronto.';
-            statusEl.className = 'form-status is-success';
-          }
-        } else {
-          throw new Error('Submission failed');
+        const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
+        if (!res.ok) throw new Error('Submission failed');
+        form.reset();
+        generateCaptcha();
+        if (statusEl) {
+          statusEl.textContent = isEn ? 'Thank you. An advisor will contact you shortly.' : 'Gracias. Un asesor te contactará muy pronto.';
+          statusEl.className = 'form-status is-success';
         }
       } catch (_) {
         if (statusEl) {
-          statusEl.textContent = isEn
-            ? 'Could not send right now. Please write to contact@zignalnexora.com'
-            : 'No se pudo enviar. Escríbenos a contact@zignalnexora.com';
+          statusEl.textContent = isEn ? 'Could not send right now. Write to contact@zignalnexora.com' : 'No se pudo enviar. Escríbenos a contact@zignalnexora.com';
           statusEl.className = 'form-status is-error';
         }
       } finally {
