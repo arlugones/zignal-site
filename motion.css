@@ -787,6 +787,72 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .menu-toggle { display: inline-flex; }
   .form-row { grid-template-columns: 1fr; }
 }
+/* ====== FLOATING WHATSAPP BOT BUTTON ====== */
+.wa-bot-fab {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 95;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px 7px 8px;
+  border-radius: 999px;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.wa-bot-fab:hover {
+  transform: translateY(-2px);
+  border-color: rgba(37, 211, 102, 0.55);
+  box-shadow: 0 16px 40px rgba(37, 211, 102, 0.28);
+}
+.wa-bot-badge {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #25d366;
+  color: #042f1c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.wa-bot-pulse {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #25d366;
+  border: 2px solid var(--surface-strong);
+  animation: waPulse 2.2s ease-in-out infinite;
+}
+@keyframes waPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.28); opacity: 0.75; }
+}
+@media (max-width: 640px) {
+  .wa-bot-fab {
+    right: 16px;
+    bottom: 16px;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    justify-content: center;
+  }
+  .wa-bot-text { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .marquee-track, .sim-dot, .vault-ring, .beam-pulse { animation: none !important; }
+  .marquee-track, .sim-dot, .vault-ring, .beam-pulse, .wa-bot-pulse { animation: none !important; }
 }
